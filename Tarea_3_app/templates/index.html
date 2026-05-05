@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agente Seguidor de Líneas – Tarea 3</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<header>
+  <div class="icon">🤖</div>
+  <div>
+    <h1>Agente Seguidor de Líneas — Tarea 3</h1>
+    <p>Fundamentos de Inteligencia Artificial · Agente Reflejo Simple (Russell &amp; Norvig, Cap. 2)</p>
+  </div>
+  <div class="badges">
+    <span class="badge badge-gold">Agente Reflejo Simple</span>
+    <span class="badge badge-blue">Pygame + Flask</span>
+    <span class="badge badge-green">IA Clásica</span>
+  </div>
+</header>
+
+<!-- ══ SIMULACIÓN ══ -->
+<div id="sim-wrapper">
+  <div class="sim-layout">
+
+    <!-- Columna izquierda: stream + controles -->
+    <div class="sim-main">
+      <div class="video-wrap">
+        <img id="stream" src="/video_feed" alt="Simulación del agente">
+      </div>
+      <div class="controls">
+        <button class="btn-start" onclick="controlar('start')">▶ Iniciar</button>
+        <button class="btn-stop"  onclick="controlar('stop')">⏸ Pausar</button>
+        <button class="btn-step"  onclick="controlar('step')">⏭ Paso a paso</button>
+        <button class="btn-reset" onclick="controlar('reset')">↺ Nuevo entorno</button>
+        <div id="status-bar">Estado: esperando…</div>
+        <div class="speed-wrap">
+          <label style="font-size:.74rem;color:var(--muted)">Velocidad</label>
+          <input type="range" id="speed" min="0.05" max="2" step="0.05" value="0.25"
+                 oninput="establecerVelocidad(this.value)">
+          <span id="speed-label">0.25s</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Columna derecha: panel lateral con 3 sub-tabs -->
+    <div class="sim-panel">
+
+      <div class="ptabs-bar">
+        <button class="ptab-btn active" onclick="cambiarPanelTab('agente', this)">🤖 Agente</button>
+        <button class="ptab-btn"        onclick="cambiarPanelTab('log',    this)">📋 Percepción→Acción</button>
+        <button class="ptab-btn"        onclick="cambiarPanelTab('perf',   this)">📊 Desempeño</button>
+      </div>
+
+      <!-- ── Sub-tab 1: Estado del Agente ── -->
+      <div id="ptab-agente" class="ptab-content active">
+        <div class="ag-scroll">
+
+          <div class="ag-header">
+            <div class="ag-title">AGENTE SEGUIDOR DE LÍNEAS</div>
+            <div class="ag-subtitle">Agente Reflejo Simple — Tarea 3</div>
+          </div>
+          <div class="ag-sep"></div>
+
+          <div class="ag-rows">
+            <div class="ag-row"><span class="ag-lbl">Orientación</span><span id="ag-orient" class="ag-val">–</span></div>
+            <div class="ag-row"><span class="ag-lbl">Posición</span>   <span id="ag-pos"    class="ag-val">–</span></div>
+            <div class="ag-row"><span class="ag-lbl">Piso</span>       <span id="ag-piso"   class="ag-val">–</span></div>
+            <div class="ag-row"><span class="ag-lbl">Contacto</span>   <span id="ag-cont"   class="ag-val">–</span></div>
+          </div>
+          <div class="ag-sep"></div>
+
+          <div class="ag-section-title">── CAMPO VISUAL ──</div>
+          <div class="ag-cv-wrap">
+            <div class="ag-cv-grid">
+              <div class="cv-cell" id="cv-00"></div>
+              <div class="cv-cell" id="cv-01"></div>
+              <div class="cv-cell" id="cv-02"></div>
+              <div class="cv-cell" id="cv-10"></div>
+              <div class="cv-cell" id="cv-11"></div>
+              <div class="cv-cell" id="cv-12"></div>
+              <div class="cv-cell" id="cv-20"></div>
+              <div class="cv-cell" id="cv-21"></div>
+              <div class="cv-cell" id="cv-22"></div>
+            </div>
+          </div>
+          <div class="ag-cv-legend">Izquierda / Centro / Derecha = cámaras</div>
+          <div class="ag-sep"></div>
+
+          <div class="ag-section-title">── ESTADÍSTICOS ──</div>
+          <div class="ag-rows">
+            <div class="ag-row"><span class="ag-lbl">Iteraciones</span> <span id="ag-iter"    class="ag-val">0</span></div>
+            <div class="ag-row"><span class="ag-lbl">Avances</span>     <span id="ag-avances" class="ag-val">0</span></div>
+            <div class="ag-row"><span class="ag-lbl">Rotaciones</span>  <span id="ag-rots"    class="ag-val">0</span></div>
+            <div class="ag-row"><span class="ag-lbl">Choques</span>     <span id="ag-choques" class="ag-val ag-red">0</span></div>
+            <div class="ag-row"><span class="ag-lbl">Desempeño</span>   <span id="ag-desemp"  class="ag-val">0%</span></div>
+            <div class="ag-row"><span class="ag-lbl">Reglas usadas</span><span id="ag-rules"   class="ag-val">0/108</span></div>
+          </div>
+          <div class="ag-sep"></div>
+
+          <div class="ag-section-title">── AMBIENTE (REAS) ──</div>
+          <div class="ag-rows">
+            <div class="ag-row"><span class="ag-lbl">Observable</span>    <span class="ag-val ag-reas-val">Parcial</span></div>
+            <div class="ag-row"><span class="ag-lbl">Determinista</span>  <span class="ag-val ag-reas-val">Sí</span></div>
+            <div class="ag-row"><span class="ag-lbl">Episódico</span>     <span class="ag-val ag-reas-val">No (secuencial)</span></div>
+            <div class="ag-row"><span class="ag-lbl">Dinámico</span>      <span class="ag-val ag-reas-val">No (estático)</span></div>
+            <div class="ag-row"><span class="ag-lbl">Discreto</span>      <span class="ag-val ag-reas-val">Sí</span></div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- ── Sub-tab 2: Log en vivo ── -->
+      <div id="ptab-log" class="ptab-content">
+        <div id="sp-log-wrap" class="sp-log-wrap">
+          <table class="log-tabla">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Orientación</th>
+                <th>Contacto</th>
+                <th>Piso</th>
+                <th>Izquierda</th>
+                <th>Centro</th>
+                <th>Derecha</th>
+                <th>Acción</th>
+              </tr>
+            </thead>
+            <tbody id="sp-log"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ── Sub-tab 3: Desempeño ── -->
+      <div id="ptab-perf" class="ptab-content">
+        <div class="sp-section">
+          <div class="sp-title">Medida de Rendimiento</div>
+          <div class="perf-gauge"><div class="perf-fill" id="sp-gauge-fill" style="width:0%"></div></div>
+          <div class="perf-label"><span id="sp-gauge-pct">0%</span></div>
+        </div>
+        <div class="metric-list sp-metrics">
+          <div class="metric-item"><span class="mk">Iteraciones</span>  <span class="mv" id="sp-iteraciones">0</span></div>
+          <div class="metric-item"><span class="mk">Avances</span>      <span class="mv" id="sp-avances">0</span></div>
+          <div class="metric-item"><span class="mk">Rotaciones</span>   <span class="mv" id="sp-rotaciones">0</span></div>
+          <div class="metric-item"><span class="mk">Choques</span>      <span class="mv sp-choques" id="sp-choques">0</span></div>
+          <div class="metric-item"><span class="mk">Desempeño</span>    <span class="mv" id="sp-desemp">0%</span></div>
+          <div class="metric-item"><span class="mk">Reglas usadas</span><span class="mv" id="sp-rules">0/108</span></div>
+          <div class="metric-item"><span class="mk">Posición inicial</span><span class="mv" id="sp-posinit">–</span></div>
+          <div class="metric-item"><span class="mk">Posición actual</span><span class="mv" id="sp-posact">–</span></div>
+          <div class="metric-item"><span class="mk">Retorna inicio</span><span class="mv" id="sp-retorna">–</span></div>
+          <div class="metric-item"><span class="mk">Bucle infinito</span><span class="mv" id="sp-bucle">No detectado</span></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
